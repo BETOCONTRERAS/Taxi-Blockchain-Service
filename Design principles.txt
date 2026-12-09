@@ -1,0 +1,62 @@
+Principle 1: Design Before Code
+
+Participants (who interact):
+- Customer (orders a taxi, 
+	chooses destination (km),
+	makes an exact payment)
+
+- Taxi Driver (drives the car, 
+	chooses from what km starts charging 10% more per km (if destination >100km price per km +10%),
+	withdrawns payment)
+- Regulation Entity (sets price per km for all taxis)
+
+
+
+Scope / Non-scope
+In scope
+•	Owner only - km price increase (kmIncrease).
+•	Customer - Exact payment made for the destination km (chooseDestination).
+•	Owner withdrawal of accumulated funds (withdrawBalance).
+•	Public reads (getPricePerKM, getPricePerKM_Increase, destanation, public vars).
+
+Out of scope
+•	Car-type availability options.
+•	Taxi Driver, Customer personal info (i.e. Name, email, phone number)
+•	Refunds, tips, discounts, taxes.
+•	Booking for an specific time.
+
+
+Data model (high level)
+•	taxiDriver : address (may change, many taxi drivers might available)
+•	ownerBalance : uint256
+•	pricePerKM : uint256
+•	pricePerKM_Increase : uint256
+•	destination : uint256
+•	taxiDriverBalance : uint256
+
+
+
+Identify Users & Use Cases
+Actors
+• taxiDriver
+o	Drives the car
+o	Sets from what km (within range)the price is increased by 10%
+o	Withdraw accumulated funds
+o	View menu price per km / destination
+
+•	Customer
+o	View menu price per km 
+o	Place an order (exact ether)
+
+•	regulationEntity
+o	Sets price per km
+o	View menu price per km / destination
+
+
+Use Cases
+
+•	Sets price per km (regulationEntity)  sets price per km in wei (1 Ether = 1000000000000000000 or 10 18 wei)
+•	chooseDestination (Customer)  pay price per km × quantity exactly; emits destination & paymentReceived.
+•	Withdraw balance (Owner)  transfer accumulated ownerBalance to owner.
+•	View menu item (Anyone)  read-only getMenuItem.
+
