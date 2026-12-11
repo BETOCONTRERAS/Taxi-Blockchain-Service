@@ -1,69 +1,125 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.0;
-// Define the Restaurant contract
-contract Restaurant {
-    // State variable that stores the owner's address (An Ethereum address is 20 bytes = 160 bits.)
-    address public owner;  
-    // State variable that keeps track of the owner's balance within the contract (32 bytes)
-    uint public ownerBalance;
 
-    // Define the structure of a menu item
-    struct MenuItem {
-        string name; // Name of the item (e.g., "Burger")
-        uint price;  // Price of the item in wei (smallest unit of Ether)
+/// @title Taxi Services
+/// @notice Demonstration contract for taxi fares and a simulated journey lifecycle.
+contract TaxiServices {
+    address public taxiDriver;
+    address public regulationEntity;
+
+    uint256 public ownerBalance;
+    uint256 public pricePerKM;
+    uint256 public kmIncrease;
+    uint256 public destination;
+    uint256 public taxiDriverBalance;
+
+    bool public journeyInProgress;
+    bool public arrivedDestination;
+
+    event PricePerKMSet(address indexed regulationEntity, uint256 pricePerKM);
+    event KMIncreaseSet(address indexed taxiDriver, uint256 kmIncrease);
+    event DestinationChosen(
+        address indexed customer,
+        uint256 destinationKM,
+        uint256 kmIncrease,
+        uint256 pricePerKM,
+        uint256 totalPrice
+    );
+    event PaymentReceived(address indexed customer, uint256 amount);
+    event ArrivedDestination(address indexed taxiDriver, uint256 destinationKM);
+    event BalanceWithdrawn(address indexed taxiDriver, uint256 amount);
+
+    modifier onlyTaxiDriver() {
+        require(msg.sender == taxiDriver, "Only the taxi driver can call this function");
+        _;
     }
 
-    // Mapping to store menu items, accessible by an item ID (integer)
-    mapping(uint => MenuItem) public menu;
-    uint public menuItemCount; // Counter for menu items, used to assign unique IDs
-
-    // Events that will be emitted during certain actions, helpful for tracking in the blockchain
-    event MenuItemAdded(uint itemId, string name, uint price); // Emitted when a new item is added to the menu
-    event OrderPlaced(address customer, uint itemId, uint quantity, uint totalCost); // Emitted when an order is placed
-    event PaymentReceived(address customer, uint amount); // Emitted when payment is received for an order
-
-    // Modifier to restrict certain functions to the owner only
-    modifier onlyOwner() {
-        require(msg.sender == owner, "Only the owner can perform this action."); // Check that the function caller is the owner
-        _; // Continue executing the function
+    modifier onlyRegulationEntity() {
+        require(msg.sender == regulationEntity, "Only the regulation entity can call this function");
+        _;
     }
 
-    // Constructor function, runs only once when the contract is deployed
-    constructor() {
-        owner = msg.sender; // Set the contract deployer as the owner
+    constructor(address _regulationEntity) {
+        require(_regulationEntity != address(0), "Invalid regulation entity");
+        taxiDriver = msg.sender;
+        regulationEntity = _regulationEntity;
     }
 
-    // Function to add a new item to the menu
-    function addMenuItem(string memory _name, uint _price) public onlyOwner {
-        // Create a new menu item and store it in the menu mapping
-        menu[menuItemCount] = MenuItem(_name, _price);
-        emit MenuItemAdded(menuItemCount, _name, _price); // Emit an event for tracking
-        menuItemCount++; // Increment the menu item count
+    /// @notice Regulator sets the base fare, denominated in wei per kilometre.
+    function setPricePerKM(uint256 _pricePerKM) external onlyRegulationEntity {
+        require(_pricePerKM > 0, "Price per km must be greater than zero");
+        pricePerKM = _pricePerKM;
+        emit PricePerKMSet(msg.sender, _pricePerKM);
     }
 
-    // Function to place an order for a specific item and quantity
-    function placeOrder(uint _itemId, uint _quantity) public payable {
-        require(_itemId < menuItemCount, "Invalid menu item."); // Ensure the item ID is valid
-        MenuItem memory item = menu[_itemId]; // Retrieve the menu item based on item ID
-        uint totalCost = item.price * _quantity; // Calculate the total cost of the order
-        require(msg.value == totalCost, "Incorrect payment amount."); // Ensure the sent amount matches the total cost
-
-        ownerBalance += msg.value; // Update the owner's balance in the contract with the payment
-        emit OrderPlaced(msg.sender, _itemId, _quantity, totalCost); // Emit an event for the order placement
-        emit PaymentReceived(msg.sender, msg.value); // Emit an event for the payment received
+    /// @notice Driver chooses the threshold after which the fare is 10% higher.
+    function setKMIncrease(uint256 _kmIncrease) external onlyTaxiDriver {
+        require(_kmIncrease > 0, "Threshold must be greater than zero");
+        kmIncrease = _kmIncrease;
+        emit KMIncreaseSet(msg.sender, _kmIncrease);
     }
 
-    // Function that allows the owner to withdraw funds from the contract balance
-    function withdrawBalance() public onlyOwner {
-        uint amount = ownerBalance; // Retrieve the current balance available for withdrawal
-        ownerBalance = 0; // Reset the owner's balance to zero after withdrawal
-        payable(owner).transfer(amount); // Transfer the balance to the owner's address
+    /// @notice Customer selects a destination distance and pays the exact fare.
+    /// @dev If the distance is greater than kmIncrease, the total fare is 110% of base.
+    /// Integer division rounds any fractional wei down.
+    function chooseDestination(uint256 _km) external payable {
+        require(!journeyInProgress, "A journey is already in progress");
+        require(_km > 0, "Distance must be greater than zero");
+        require(pricePerKM > 0, "Base fare has not been set");
+        require(kmIncrease > 0, "Distance threshold has not been set");
+
+        uint256 totalPrice = pricePerKM * _km;
+        if (_km > kmIncrease) {
+            totalPrice = (totalPrice * 110) / 100;
+        }
+        require(msg.value == totalPrice, "Payment must equal the exact fare");
+
+        destination = _km;
+        ownerBalance += msg.value;
+        journeyInProgress = true;
+        arrivedDestination = false;
+
+        emit DestinationChosen(msg.sender, _km, kmIncrease, pricePerKM, totalPrice);
+        emit PaymentReceived(msg.sender, msg.value);
     }
 
-    // Function to get details of a specific menu item
-    function getMenuItem(uint _itemId) public view returns (string memory name, uint price) {
-        require(_itemId < menuItemCount, "Invalid menu item."); // Ensure the item ID is valid
-        MenuItem memory item = menu[_itemId]; // Retrieve the item details
-        return (item.name, item.price); // Return the item's name and price
+    /// @notice Simulates the driver completing the currently active journey.
+    /// @dev This is a manual simulation; it does not verify GPS or real-world arrival.
+    function driving() external onlyTaxiDriver {
+        require(journeyInProgress, "No journey is in progress");
+        journeyInProgress = false;
+        arrivedDestination = true;
+        emit ArrivedDestination(msg.sender, destination);
+    }
+
+    /// @notice Driver withdraws accumulated fares after a journey has been marked complete.
+    function withdrawBalance() external onlyTaxiDriver {
+        require(arrivedDestination, "A journey must arrive before withdrawal");
+        uint256 amount = ownerBalance;
+        require(amount > 0, "No balance to withdraw");
+
+        // Checks-effects-interactions: clear accounting before transferring funds.
+        ownerBalance = 0;
+        taxiDriverBalance += amount;
+        arrivedDestination = false;
+
+        (bool success, ) = payable(taxiDriver).call{value: amount}("");
+        require(success, "Withdrawal transfer failed");
+        emit BalanceWithdrawn(taxiDriver, amount);
+    }
+
+    /// @notice Returns the current base fare in wei per kilometre.
+    function getPricePerKM() external view returns (uint256) {
+        return pricePerKM;
+    }
+
+    /// @notice Returns the distance threshold for the 10% fare increase.
+    function getPricePerKM_Increase() external view returns (uint256) {
+        return kmIncrease;
+    }
+
+    /// @notice Returns the current destination distance in kilometres.
+    function getDestination() external view returns (uint256) {
+        return destination;
     }
 }
