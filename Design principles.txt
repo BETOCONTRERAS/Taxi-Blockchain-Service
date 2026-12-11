@@ -30,7 +30,7 @@ Data model (high level)
 •	taxiDriver : address (may change, many taxi drivers might available)
 •	ownerBalance : uint256
 •	pricePerKM : uint256
-•	pricePerKM_Increase : uint256
+•	kmIncrease : uint256
 •	destination : uint256
 •	taxiDriverBalance : uint256
 
@@ -55,8 +55,9 @@ o	View menu price per km / destination
 
 Use Cases
 
-•	Sets price per km (regulationEntity)  sets price per km in wei (1 Ether = 1000000000000000000 or 10 18 wei)
+•	Drives car (taxiDriver)-> drives the car ; emits arrivedDestination
+•	Sets price per km (regulationEntity)  sets price per km in wei (1 Ether = 1000000000000000000 or 10 18 wei)	
 •	chooseDestination (Customer)  pay price per km × quantity exactly; emits destination & paymentReceived.
-•	Withdraw balance (Owner)  transfer accumulated ownerBalance to owner.
-•	View menu item (Anyone)  read-only getMenuItem.
+•	Withdraw balance (Owner)  transfer accumulated ownerBalance to owner if arrivedDestination is true.
+•	View price per km, km range (Anyone)  read-only getPricePerKM, kmIncrease.
 

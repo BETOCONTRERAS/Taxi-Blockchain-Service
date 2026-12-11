@@ -1,0 +1,10 @@
+DELEGATION - Setting goals and deciding whether, when and how to engage with AI.
+	I have decided to us AI to create my soolidity code, since it is a different SYNTAX than what we have been seeing throughout the course mostly using java.
+
+DESCRIPTION - Effectively describing goals to prompt useful AI behaviours and outputs.
+
+	I have given my design for the taxi project to AI, and asked that following the code given by the lecturer in tutorial 7 to use it as a structure and my design to please create a solidity code, and guide me through the changes so i can get to understand them 
+
+DISCREMENT - Accurately assessing the usefulness of AI outputs and behaviours.
+
+DILIGENCE - Taking responsibility for what we do with AI and how we do it.
